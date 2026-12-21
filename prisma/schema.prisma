@@ -1,0 +1,145 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  clerkId   String   @unique
+  email     String   @unique
+  username  String?
+  firstName String   @default("")
+  lastName  String   @default("")
+  photo     String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  events   Event[]         @relation("organizer")
+  orders   Order[]
+  saved    SavedEvent[]
+  waitlist WaitlistEntry[]
+}
+
+model Category {
+  id     String  @id @default(cuid())
+  name   String  @unique
+  events Event[]
+}
+
+model Event {
+  id            String   @id @default(cuid())
+  title         String
+  description   String   @default("")
+  imageUrl      String   @default("")
+  isOnline      Boolean  @default(false)
+  location      String   @default("")
+  city          String   @default("")
+  meetingUrl    String   @default("")
+  startDateTime DateTime
+  endDateTime   DateTime
+  timezone      String   @default("Asia/Kolkata")
+  isFree        Boolean  @default(false)
+  // "7d" | "24h" | "none"
+  refundPolicy  String   @default("7d")
+  showRemaining Boolean  @default(true)
+  agenda        Json     @default("[]")
+  // "public" | "unlisted"
+  visibility    String   @default("public")
+  // "published" | "draft"
+  status        String   @default("published")
+  views         Int      @default(0)
+  // kept in sync with tiers and orders so lists can sort by them
+  soldCount     Int      @default(0)
+  minPrice      Float    @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  organizerId String
+  organizer   User      @relation("organizer", fields: [organizerId], references: [id], onDelete: Cascade)
+
+  tiers      Tier[]
+  promoCodes PromoCode[]
+  orders     Order[]
+  savedBy    SavedEvent[]
+  waitlist   WaitlistEntry[]
+
+  @@index([status, visibility, startDateTime])
+  @@index([organizerId])
+}
+
+model Tier {
+  id       String @id @default(cuid())
+  name     String
+  price    Float  @default(0)
+  quantity Int
+  sold     Int    @default(0)
+  position Int    @default(0)
+  eventId  String
+  event    Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+}
+
+model PromoCode {
+  id         String @id @default(cuid())
+  code       String
+  percentOff Int
+  eventId    String
+  event      Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, code])
+}
+
+model Order {
+  id            String    @id @default(cuid())
+  stripeId      String?   @unique
+  paymentIntent String    @default("")
+  tierId        String?
+  tierName      String
+  quantity      Int       @default(1)
+  unitPrice     Float     @default(0)
+  discount      Float     @default(0)
+  totalAmount   Float     @default(0)
+  promoCode     String    @default("")
+  ticketCode    String    @unique
+  // "paid" | "refunded"
+  status        String    @default("paid")
+  checkedInAt   DateTime?
+  refundedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  eventId String
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  buyerId String
+  buyer   User   @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, createdAt])
+  @@index([buyerId, createdAt])
+}
+
+model SavedEvent {
+  userId    String
+  eventId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([userId, eventId])
+}
+
+model WaitlistEntry {
+  userId    String
+  eventId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([userId, eventId])
+}
