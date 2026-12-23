@@ -29,3 +29,18 @@ export const toggleSave = async (eventId: string): Promise<ActionResult<{ saved:
   }
 };
 
+// Waitlist for sold out events
+export const joinWaitlist = async (eventId: string): Promise<ActionResult> => {
+  try {
+    const user = await signedIn();
+    await prisma.waitlistEntry.upsert({
+      where: { userId_eventId: { userId: user.id, eventId } },
+      update: {},
+      create: { userId: user.id, eventId },
+    });
+    refresh();
+    return { success: true, data: undefined };
+  } catch (error: any) {
+    return handleError(error);
+  }
+};

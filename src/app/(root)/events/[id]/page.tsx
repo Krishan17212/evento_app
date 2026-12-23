@@ -8,6 +8,7 @@ import EventArt from "@/components/shared/EventArt";
 import { FadeUp, InView } from "@/components/shared/Motion";
 import { StatusTag } from "@/components/home/EventCard";
 import EventGrid from "@/components/home/EventGrid";
+import TicketBox from "@/components/event/TicketBox";
 import BuyBar from "@/components/event/BuyBar";
 import { getEventById, getRelatedEvents, getSavedIds } from "@/lib/queries/events";
 import { getCurrentUser } from "@/lib/session";
@@ -32,7 +33,7 @@ const EventDetails = async ({ params }: { params: PageProps<"/events/[id]">["par
   const data = await getEventById(id, user?.id, true);
   if (!data) notFound();
 
-  const { event, isOrganizer } = data;
+  const { event, isOrganizer, hasTicket, isSaved, onWaitlist } = data;
   const [related, savedIds, hosted] = await Promise.all([
     getRelatedEvents(event),
     getSavedIds(user?.id),
@@ -65,12 +66,7 @@ const EventDetails = async ({ params }: { params: PageProps<"/events/[id]">["par
         </FadeUp>
 
         <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          {/* Simple price box, ticket tiers come next */}
-          <div id="ticket-box" className="surface p-6">
-            <small className="text-xs font-bold tracking-wider text-muted-foreground uppercase">Tickets</small>
-            <b className="mt-1 block text-2xl">{left > 0 ? formatPrice(fromPrice(event)) : "Sold out"}</b>
-            <span className="text-sm text-muted-foreground">{left} left</span>
-          </div>
+          <TicketBox event={event} signedIn={!!user} isOrganizer={isOrganizer} hasTicket={hasTicket} isSaved={isSaved} onWaitlist={onWaitlist} />
         </div>
 
         <div className="flex min-w-0 flex-col gap-10 lg:pt-2">
