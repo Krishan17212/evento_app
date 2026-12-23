@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { eventInclude, toEventItem } from "@/lib/queries/events";
 
 const buyerSelect = { select: { id: true, firstName: true, lastName: true, email: true } };
 
@@ -37,4 +38,12 @@ export const getNotifications = async (userId: string) => {
   ]
     .sort((a, b) => +b.at - +a.at)
     .slice(0, 6);
+};
+
+export const getOrderForBuyer = async (orderId: string, userId: string) => {
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, buyerId: userId },
+    include: { event: { include: eventInclude } },
+  });
+  return order ? { ...order, event: toEventItem(order.event, true) } : null;
 };
