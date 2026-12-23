@@ -44,3 +44,15 @@ export const joinWaitlist = async (eventId: string): Promise<ActionResult> => {
     return handleError(error);
   }
 };
+
+// Promo code preview on the checkout page
+export const checkPromo = async (eventId: string, code: string): Promise<ActionResult<{ code: string; percentOff: number }>> => {
+  try {
+    const clean = code.trim().toUpperCase();
+    const promo = await prisma.promoCode.findUnique({ where: { eventId_code: { eventId, code: clean } } });
+    if (!promo) throw new Error(`"${clean}" isn't a valid code for this event`);
+    return { success: true, data: { code: promo.code, percentOff: promo.percentOff } };
+  } catch (error: any) {
+    return handleError(error);
+  }
+};
