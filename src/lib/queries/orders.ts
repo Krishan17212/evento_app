@@ -47,3 +47,13 @@ export const getOrderForBuyer = async (orderId: string, userId: string) => {
   });
   return order ? { ...order, event: toEventItem(order.event, true) } : null;
 };
+
+export const getMyTickets = async (userId: string) => {
+  const orders = await prisma.order.findMany({
+    where: { buyerId: userId, status: "paid" },
+    include: { event: { include: eventInclude } },
+    orderBy: { createdAt: "desc" },
+  });
+  // ticket holders can see the meeting link
+  return orders.map((o) => ({ ...o, event: toEventItem(o.event, true) }));
+};
