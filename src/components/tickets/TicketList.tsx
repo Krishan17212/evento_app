@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
@@ -8,6 +9,7 @@ import { QRCodeSVG } from "qrcode.react";
 import EventArt from "@/components/shared/EventArt";
 import EmptyState from "@/components/shared/EmptyState";
 import EventGrid from "@/components/home/EventGrid";
+import TicketDialog from "@/components/tickets/TicketDialog";
 import { cn, formatMoney } from "@/lib/utils";
 import type { EventItem } from "@/types";
 
@@ -32,7 +34,7 @@ const tabs = [
   { value: "saved", label: "Saved" },
 ];
 
-const TicketCard = ({ ticket }: { ticket: TicketRow }) => (
+const TicketCard = ({ ticket, onOpen }: { ticket: TicketRow; onOpen: () => void }) => (
   <motion.article
     layout
     initial={{ opacity: 0, y: 16 }}
@@ -56,15 +58,20 @@ const TicketCard = ({ ticket }: { ticket: TicketRow }) => (
         {ticket.today && !ticket.past && <span className="rounded-md bg-warning/13 px-2 py-1 text-warning">Today</span>}
       </div>
     </div>
-    <div className="flex shrink-0 items-center gap-4 border-t-2 border-dashed border-border p-5 text-left sm:flex-col sm:justify-center sm:border-t-0 sm:border-l-2 sm:text-center">
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`Open ticket ${ticket.ticketCode}`}
+      className="flex shrink-0 items-center gap-4 border-t-2 border-dashed border-border p-5 text-left transition-colors hover:bg-secondary sm:flex-col sm:justify-center sm:border-t-0 sm:border-l-2 sm:text-center"
+    >
       <span className="rounded-lg bg-white p-1.5">
         <QRCodeSVG value={ticket.ticketCode} size={72} fgColor="#0b1530" />
       </span>
       <span>
         <span className="block font-mono text-[13px] font-bold">{ticket.ticketCode}</span>
-        <small className="text-xs text-muted-foreground">{ticket.used ? "Used" : "Valid"}</small>
+        <small className="text-xs text-muted-foreground">{ticket.used ? "Used" : "Tap to open"}</small>
       </span>
-    </div>
+    </button>
   </motion.article>
 );
 
@@ -73,6 +80,7 @@ const TicketList = ({ tickets, saved }: { tickets: TicketRow[]; saved: EventItem
   const pathname = usePathname();
   const params = useSearchParams();
   const tab = tabs.some((t) => t.value === params.get("tab")) ? params.get("tab")! : "upcoming";
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const upcoming = tickets.filter((t) => !t.past).sort((a, b) => +new Date(a.event.startDateTime) - +new Date(b.event.startDateTime));
   const past = tickets.filter((t) => t.past);
@@ -113,7 +121,7 @@ const TicketList = ({ tickets, saved }: { tickets: TicketRow[]; saved: EventItem
         <div className="flex flex-col gap-4">
           <AnimatePresence mode="popLayout">
             {list.map((ticket) => (
-              <TicketCard key={ticket.id} ticket={ticket} />
+              <TicketCard key={ticket.id} ticket={ticket} onOpen={() => setOpenId(ticket.id)} />
             ))}
           </AnimatePresence>
         </div>
@@ -122,6 +130,8 @@ const TicketList = ({ tickets, saved }: { tickets: TicketRow[]; saved: EventItem
           <Link href="/" className="btn btn-primary">Explore events</Link>
         </EmptyState>
       )}
+
+      <TicketDialog ticket={tickets.find((t) => t.id === openId) || null} onClose={() => setOpenId(null)} />
     </>
   );
 };
