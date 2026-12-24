@@ -1,15 +1,124 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
-import { handleError } from "@/lib/utils";
+import { eventFormSchema, type EventFormValues } from "@/lib/validator";
+import { handleError, zonedToUtc } from "@/lib/utils";
 import type { ActionResult } from "@/types";
 
 const signedIn = async () => {
   const user = await getCurrentUser();
   if (!user) throw new Error("Please sign in first");
   return user;
+};
+
+const toPrice = (v: EventFormValues, price: string) => (v.isFree ? 0 : Math.round(Number(price) * 100) / 100);
+
+const toEventData = (v: EventFormValues) => ({
+  title: v.title,
+  description: v.description,
+  imageUrl: v.imageUrl,
+  categoryId: v.categoryId,
+  isOnline: v.isOnline,
+  location: v.isOnline ? "" : v.location,
+  city: v.isOnline ? "" : v.city,
+  meetingUrl: v.isOnline ? v.meetingUrl : "",
+  startDateTime: zonedToUtc(v.startDateTime, v.timezone),
+  endDateTime: zonedToUtc(v.endDateTime, v.timezone),
+  timezone: v.timezone,
+  agenda: v.agenda.filter((a) => a.title && a.time),
+  isFree: v.isFree,
+  refundPolicy: v.refundPolicy,
+  showRemaining: v.showRemaining,
+  visibility: v.visibility,
+  minPrice: Math.min(...v.tiers.map((t) => toPrice(v, t.price))),
+});
+
+const toPromos = (v: EventFormValues) =>
+  v.isFree ? [] : v.promoCodes.map((p) => ({ code: p.code.toUpperCase(), percentOff: Number(p.percentOff) }));
+
+// Categories
+export const createCategory = async (name: string): Promise<ActionResult<{ id: string; name: string }>> => {
+  try {
+    await signedIn();
+    const clean = name.trim().replace(/\s+/g, " ");
+    if (clean.length < 2 || clean.length > 30) throw new Error("Use 2 to 30 characters");
+
+    const existing = await prisma.category.findFirst({ where: { name: { equals: clean, mode: "insensitive" } } });
+    const category = existing || (await prisma.category.create({ data: { name: clean } }));
+    return { success: true, data: category };
+  } catch (error: any) {
+    return handleError(error);
+  }
+};
+
+// Create event
+export const createEvent = async (values: EventFormValues, status: "published" | "draft"): Promise<ActionResult<{ id: string }>> => {
+  try {
+    const user = await signedIn();
+    const v = eventFormSchema.parse(values);
+    const data = toEventData(v);
+    if (data.startDateTime < new Date()) throw new Error("The start date is in the past");
+
+    const event = await prisma.event.create({
+      data: {
+        ...data,
+        status,
+        organizerId: user.id,
+        tiers: {
+          create: v.tiers.map((t, i) => ({ name: t.name, price: toPrice(v, t.price), quantity: Number(t.quantity), position: i })),
+        },
+        promoCodes: { create: toPromos(v) },
+      },
+    });
+
+    revalidatePath("/", "layout");
+    return { success: true, data: { id: event.id } };
+  } catch (error: any) {
+    return handleError(error);
+  }
+};
+
+// Update event, keeps sold counts for ticket types that already exist
+export const updateEvent = async (
+  id: string,
+  values: EventFormValues,
+  status: "published" | "draft"
+): Promise<ActionResult<{ id: string }>> => {
+  try {
+    const user = await signedIn();
+    const v = eventFormSchema.parse(values);
+
+    const event = await prisma.event.findFirst({ where: { id, organizerId: user.id }, include: { tiers: true } });
+    if (!event) throw new Error("Event not found");
+
+    v.tiers.forEach((t) => {
+      const old = event.tiers.find((o) => o.id === t.id);
+      if (old && Number(t.quantity) < old.sold) throw new Error(`${t.name} already sold ${old.sold}, so the quantity can't be lower`);
+    });
+    const removed = event.tiers.filter((o) => !v.tiers.some((t) => t.id === o.id));
+    const withSales = removed.find((o) => o.sold > 0);
+    if (withSales) throw new Error(`${withSales.name} has sales, so it can't be removed`);
+
+    await prisma.$transaction([
+      prisma.tier.deleteMany({ where: { id: { in: removed.map((t) => t.id) } } }),
+      ...v.tiers.map((t, i) => {
+        const data = { name: t.name, price: toPrice(v, t.price), quantity: Number(t.quantity), position: i };
+        return t.id && event.tiers.some((o) => o.id === t.id)
+          ? prisma.tier.update({ where: { id: t.id }, data })
+          : prisma.tier.create({ data: { ...data, eventId: id } });
+      }),
+      prisma.promoCode.deleteMany({ where: { eventId: id } }),
+      prisma.promoCode.createMany({ data: toPromos(v).map((p) => ({ ...p, eventId: id })) }),
+      prisma.event.update({ where: { id }, data: { ...toEventData(v), status } }),
+    ]);
+
+    revalidatePath("/", "layout");
+    return { success: true, data: { id } };
+  } catch (error: any) {
+    return handleError(error);
+  }
 };
 
 // Save / unsave
