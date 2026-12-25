@@ -1,36 +1,54 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Evento
 
-## Getting Started
+Event management app. Find events, book tickets with Stripe, get a QR ticket, or host your own event and sell tickets.
 
-First, run the development server:
+## Features
+
+- Explore events with search, categories, date, price, format, city and sort filters
+- Event pages with ticket types, quantity, schedule, map, FAQ and related events
+- Stripe Embedded Checkout (test mode), promo codes, free registration
+- QR tickets, add to calendar (.ics), transfer to a friend, refunds by policy
+- Saved events and a waitlist for sold out events
+- 4 step create / edit wizard with cover upload (UploadThing), agenda, tiers and promo codes
+- Organizer dashboard: revenue, tickets, views, conversion, 14 day chart, Stripe balance
+- Orders page with search, filters, refunds, check-in and CSV export
+- Door check-in with the phone camera or a typed code
+- Light and dark mode, Motion animations
+
+## Stack
+
+Next.js 16 (Cache Components), React 19, TypeScript, Tailwind CSS 4, shadcn/ui (Base UI), Motion, Clerk, Neon Postgres + Prisma 7, Stripe, UploadThing, zod, react-hook-form.
+
+## Getting started
 
 ```bash
+npm install
+cp .env.example .env.local   # fill in the keys
+npm run db:migrate           # creates the tables on Neon
+npm run db:seed              # optional demo events
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Keys you need
 
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
+| Key | Where |
+| --- | --- |
+| `DATABASE_URL`, `DIRECT_URL` | Neon console > Connect (pooled and direct urls) |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Clerk dashboard > API keys |
+| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe dashboard in test mode > API keys |
+| `UPLOADTHING_TOKEN` | UploadThing dashboard > API keys |
 
-## Learn More
+Webhooks are optional locally. Users are created on their first visit and orders are created when Stripe sends the buyer back, so everything works without them. In production add `/api/webhook/stripe` (event `checkout.session.completed`) and optionally `/api/webhook/clerk`.
 
-To learn more about Next.js, take a look at the following resources:
+### Test payments
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Use `4242 4242 4242 4242` with any future date and any CVC. `4000 0000 0000 0002` shows a declined card.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
+## Scripts
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+- `npm run dev` start the dev server
+- `npm run build` production build
+- `npm run lint` eslint
+- `npm run db:migrate` / `db:deploy` / `db:seed` / `db:studio` Prisma
