@@ -1,6 +1,8 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { eventInclude, toEventItem } from "@/lib/queries/events";
+import { stripe } from "@/lib/stripe";
 
 const buyerSelect = { select: { id: true, firstName: true, lastName: true, email: true } };
 
@@ -56,4 +58,62 @@ export const getMyTickets = async (userId: string) => {
   });
   // ticket holders can see the meeting link
   return orders.map((o) => ({ ...o, event: toEventItem(o.event, true) }));
+};
+
+const DAY = 864e5;
+
+const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
+
+export const getDashboard = async (organizerId: string) => {
+  const today = dayKey(new Date());
+  const since = new Date(+new Date(`${today}T00:00:00+05:30`) - 13 * DAY);
+  const before = new Date(+since - 14 * DAY);
+  const paid: Prisma.OrderWhereInput = { status: "paid", event: { organizerId } };
+
+  const [totals, views, recentRows, previous, byTier, recent] = await Promise.all([
+    prisma.order.aggregate({ where: paid, _sum: { totalAmount: true, quantity: true }, _count: true }),
+    prisma.event.aggregate({ where: { organizerId }, _sum: { views: true } }),
+    prisma.order.findMany({ where: { ...paid, createdAt: { gte: since } }, select: { createdAt: true, totalAmount: true, quantity: true } }),
+    prisma.order.aggregate({ where: { ...paid, createdAt: { gte: before, lt: since } }, _sum: { totalAmount: true } }),
+    prisma.order.groupBy({ by: ["tierName"], where: paid, _sum: { quantity: true }, orderBy: { _sum: { quantity: "desc" } } }),
+    prisma.order.findMany({
+      where: { event: { organizerId } },
+      include: { buyer: buyerSelect, event: { select: { id: true, title: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+    }),
+  ]);
+
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const key = dayKey(new Date(+since + i * DAY + 12 * 36e5));
+    const rows = recentRows.filter((r) => dayKey(r.createdAt) === key);
+    return { key, total: rows.reduce((s, r) => s + r.totalAmount, 0), tickets: rows.reduce((s, r) => s + r.quantity, 0) };
+  });
+  const last14 = days.reduce((s, d) => s + d.total, 0);
+  const prev = previous._sum.totalAmount || 0;
+
+  let payout: { available: number; pending: number } | null = null;
+  try {
+    const balance = await stripe.balance.retrieve();
+    const sum = (list: { amount: number; currency: string }[]) =>
+      list.filter((b) => b.currency === "usd").reduce((s, b) => s + b.amount, 0) / 100;
+    payout = { available: sum(balance.available), pending: sum(balance.pending) };
+  } catch (error: any) {
+    payout = null;
+  }
+
+  const totalViews = views._sum.views || 0;
+  return {
+    revenue: totals._sum.totalAmount || 0,
+    tickets: totals._sum.quantity || 0,
+    orders: totals._count,
+    views: totalViews,
+    conversion: totalViews ? (totals._count / totalViews) * 100 : 0,
+    days,
+    last14,
+    change: prev ? ((last14 - prev) / prev) * 100 : null,
+    byTier: byTier.map((t) => ({ name: t.tierName, tickets: t._sum.quantity || 0 })),
+    recent,
+    payout,
+  };
 };
