@@ -142,3 +142,17 @@ export const getOrganizerOrders = async ({ organizerId, eventId, status, q }: Or
     orderBy: { createdAt: "desc" },
   });
 };
+
+export const getAttendees = async (eventId: string, organizerId: string) => {
+  const event = await prisma.event.findFirst({
+    where: { id: eventId, organizerId },
+    select: { id: true, title: true, startDateTime: true, timezone: true, isOnline: true, city: true, location: true },
+  });
+  if (!event) return null;
+  const attendees = await prisma.order.findMany({
+    where: { eventId, status: "paid" },
+    include: { buyer: buyerSelect },
+    orderBy: { createdAt: "desc" },
+  });
+  return { event, attendees };
+};
