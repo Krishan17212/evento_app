@@ -117,3 +117,28 @@ export const getDashboard = async (organizerId: string) => {
     payout,
   };
 };
+
+type OrderFilters = { organizerId: string; eventId?: string; status?: string; q?: string };
+
+export const getOrganizerOrders = async ({ organizerId, eventId, status, q }: OrderFilters) => {
+  const where: Prisma.OrderWhereInput = { event: { organizerId } };
+  if (eventId && eventId !== "all") where.eventId = eventId;
+  if (status === "paid") Object.assign(where, { status: "paid", checkedInAt: null });
+  if (status === "checked_in") Object.assign(where, { status: "paid", checkedInAt: { not: null } });
+  if (status === "refunded") where.status = "refunded";
+  if (q?.trim()) {
+    const contains = { contains: q.trim(), mode: "insensitive" as const };
+    where.OR = [
+      { ticketCode: contains },
+      { buyer: { firstName: contains } },
+      { buyer: { lastName: contains } },
+      { buyer: { email: contains } },
+    ];
+  }
+
+  return prisma.order.findMany({
+    where,
+    include: { buyer: buyerSelect, event: { select: { id: true, title: true, timezone: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+};
