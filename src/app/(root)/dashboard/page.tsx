@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, Plus } from "lucide-react";
 import CountUp from "@/components/dashboard/CountUp";
 import RevenueChart from "@/components/dashboard/RevenueChart";
+import MyEvents from "@/components/dashboard/MyEvents";
 import EmptyState from "@/components/shared/EmptyState";
 import { FadeUp } from "@/components/shared/Motion";
 import { getDashboard } from "@/lib/queries/orders";
@@ -97,6 +98,14 @@ const Dashboard = async () => {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <FadeUp delay={0.2} className="surface p-6">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-lg font-bold">Your events</h2>
+            <span className="text-sm text-muted-foreground">{events.length}</span>
+          </div>
+          <MyEvents events={events} />
+        </FadeUp>
+
         <FadeUp delay={0.25} className="surface p-6">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-lg font-bold">Recent orders</h2>

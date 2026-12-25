@@ -3,6 +3,7 @@
 import { refresh, revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
+import { stripe } from "@/lib/stripe";
 import { eventFormSchema, type EventFormValues } from "@/lib/validator";
 import { handleError, zonedToUtc } from "@/lib/utils";
 import type { ActionResult } from "@/types";
@@ -116,6 +117,27 @@ export const updateEvent = async (
 
     revalidatePath("/", "layout");
     return { success: true, data: { id } };
+  } catch (error: any) {
+    return handleError(error);
+  }
+};
+
+// Delete event and refund everyone who paid
+export const deleteEvent = async (id: string): Promise<ActionResult<{ refunded: number }>> => {
+  try {
+    const user = await signedIn();
+    const event = await prisma.event.findFirst({ where: { id, organizerId: user.id } });
+    if (!event) throw new Error("Event not found");
+
+    const orders = await prisma.order.findMany({ where: { eventId: id, status: "paid", totalAmount: { gt: 0 } } });
+    for (const order of orders) {
+      if (order.paymentIntent) await stripe.refunds.create({ payment_intent: order.paymentIntent });
+    }
+
+    await prisma.event.delete({ where: { id } });
+
+    revalidatePath("/", "layout");
+    return { success: true, data: { refunded: orders.length } };
   } catch (error: any) {
     return handleError(error);
   }
