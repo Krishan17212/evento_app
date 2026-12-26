@@ -1,3 +1,4 @@
+import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata, Viewport } from "next";
 import { Sora } from "next/font/google";
 import Providers from "@/components/Providers";
@@ -23,13 +24,15 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={sora.variable} suppressHydrationWarning>
-      <body className="min-h-dvh">
-        <Providers>
-          {children}
-          <Toaster position="bottom-center" richColors />
-        </Providers>
-      </body>
-    </html>
+    <ClerkProvider>
+      <html lang="en" className={sora.variable} suppressHydrationWarning>
+        <body className="min-h-dvh">
+          <Providers>
+            {children}
+            <Toaster position="bottom-center" richColors />
+          </Providers>
+        </body>
+      </html>
+    </ClerkProvider>
   );
 }
