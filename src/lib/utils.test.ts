@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   capacity,
   formatDate,
@@ -9,7 +9,11 @@ import {
   fromPrice,
   fullName,
   genTicketCode,
+  handleError,
   initials,
+  isEnded,
+  placeName,
+  categoryColors,
   ticketsLeft,
   totalSold,
   utcToZonedInput,
@@ -118,5 +122,43 @@ describe("formatMoney and formatNumber", () => {
 
   it("adds thousands separators", () => {
     expect(formatNumber(1200000)).toBe("1,200,000");
+  });
+});
+
+describe("placeName", () => {
+  it("says online for online events", () => {
+    expect(placeName({ isOnline: true, city: "Pune" })).toBe("Online");
+  });
+
+  it("keeps only the last part of the city", () => {
+    expect(placeName({ isOnline: false, city: "Koramangala, Bengaluru" })).toBe("Bengaluru");
+    expect(placeName({ isOnline: false, city: "Pune" })).toBe("Pune");
+  });
+});
+
+describe("isEnded", () => {
+  it("checks the end time against now", () => {
+    expect(isEnded({ endDateTime: new Date(Date.now() - 60000) })).toBe(true);
+    expect(isEnded({ endDateTime: new Date(Date.now() + 60000) })).toBe(false);
+  });
+});
+
+describe("categoryColors", () => {
+  it("returns a pair for a known category", () => {
+    expect(categoryColors("Tech")).toHaveLength(2);
+  });
+
+  it("falls back to the default pair", () => {
+    expect(categoryColors("Unknown")).toEqual(["#1d4ed8", "#7e22ce"]);
+    expect(categoryColors()).toEqual(["#1d4ed8", "#7e22ce"]);
+  });
+});
+
+describe("handleError", () => {
+  it("returns the error message", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(handleError(new Error("Sold out"))).toEqual({ success: false, message: "Sold out" });
+    expect(handleError(null).message).toBe("Something went wrong");
+    spy.mockRestore();
   });
 });
