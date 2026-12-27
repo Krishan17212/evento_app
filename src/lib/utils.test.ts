@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   capacity,
+  formatDate,
+  formatMoney,
+  formatNumber,
   formatPrice,
   formUrlQuery,
   fromPrice,
@@ -90,5 +93,30 @@ describe("ticket counts", () => {
 describe("genTicketCode", () => {
   it("builds an EVT code", () => {
     expect(genTicketCode()).toMatch(/^EVT-[A-Z2-9]{6}$/);
+  });
+});
+
+describe("formatDate", () => {
+  it("uses the event time zone", () => {
+    const date = formatDate("2027-01-15T18:30:00Z", "Asia/Kolkata");
+    expect(date.time).toBe("12:00 AM");
+    expect(date.short).toBe("Jan 16");
+  });
+
+  it("changes with the time zone", () => {
+    const date = formatDate("2027-01-15T18:30:00Z", "America/New_York");
+    expect(date.short).toBe("Jan 15");
+    expect(date.long).toContain("2027");
+  });
+});
+
+describe("formatMoney and formatNumber", () => {
+  it("always shows two decimals", () => {
+    expect(formatMoney(5)).toBe("$5.00");
+    expect(formatMoney(1234.5)).toBe("$1,234.50");
+  });
+
+  it("adds thousands separators", () => {
+    expect(formatNumber(1200000)).toBe("1,200,000");
   });
 });
