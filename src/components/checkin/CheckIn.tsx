@@ -92,7 +92,7 @@ const CheckIn = ({ eventId, attendees }: { eventId: string; attendees: Attendee[
         <label className="relative mb-2">
           <span className="sr-only">Search guests</span>
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search guests" className="field-input h-11 pl-10" />
+          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search guests" aria-label="Search guests" className="field-input h-11 pl-10" />
         </label>
         {shown.length ? (
           <ul className="flex max-h-[520px] flex-col divide-y divide-border overflow-y-auto">

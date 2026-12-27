@@ -69,7 +69,7 @@ const Filters = ({ categories, cities, children }: Props) => {
         <label className="relative w-full sm:w-72">
           <span className="sr-only">Filter events</span>
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search events" className="field-input h-11 rounded-full bg-card pl-10" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search events" aria-label="Search events" className="field-input h-11 rounded-full bg-card pl-10" />
         </label>
       </div>
 

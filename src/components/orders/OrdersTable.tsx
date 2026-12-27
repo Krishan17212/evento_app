@@ -88,7 +88,7 @@ const OrdersTable = ({ orders, events }: { orders: OrderRow[]; events: { id: str
         <label className="relative min-w-[220px] flex-1">
           <span className="sr-only">Search orders</span>
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, email or ticket code" className="field-input h-11 bg-card pl-10" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, email or ticket code" aria-label="Search orders" className="field-input h-11 bg-card pl-10" />
         </label>
         <select aria-label="Event" value={params.get("event") || "all"} onChange={(e) => handleChange("event", e.target.value)} className="field-input h-11 w-auto max-w-[240px] bg-card text-sm">
           <option value="all">All events</option>
