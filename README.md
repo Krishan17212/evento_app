@@ -1,5 +1,7 @@
 # Evento
 
+Live: https://krishan-evento.vercel.app
+
 Event management app. Find events, book tickets with Stripe, get a QR ticket, or host your own event and sell tickets.
 
 ## Features
