@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prisma = {
-  event: { findUnique: vi.fn(), update: vi.fn() },
+  event: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
   order: { findFirst: vi.fn(), update: vi.fn() },
   user: { findFirst: vi.fn() },
   tier: { updateMany: vi.fn() },
@@ -19,7 +19,7 @@ vi.mock("@/lib/stripe", () => ({ stripe }));
 vi.mock("@/lib/session", () => ({ getCurrentUser }));
 vi.mock("@/lib/orders", () => ({ placeOrder }));
 
-const { registerFree, requestRefund, transferTicket } = await import("@/lib/actions/order.actions");
+const { checkInTicket, registerFree, requestRefund, toggleCheckIn, transferTicket } = await import("@/lib/actions/order.actions");
 
 const user = { id: "u1", email: "me@example.com" };
 const future = (hours: number) => new Date(Date.now() + hours * 36e5);
@@ -163,5 +163,76 @@ describe("transferTicket", () => {
       where: { id: "o1" },
       data: { buyerId: "u2", ticketCode: expect.any(String) },
     });
+  });
+});
+
+describe("checkInTicket", () => {
+  const ticket = (extra = {}) => ({
+    id: "o1",
+    tierName: "General",
+    quantity: 2,
+    status: "paid",
+    checkedInAt: null,
+    buyer: { firstName: "Asha", lastName: "Rao", email: "asha@example.com" },
+    ...extra,
+  });
+
+  it("only works for the organizer", async () => {
+    prisma.event.findFirst.mockResolvedValue(null);
+    const res = await checkInTicket("e1", "ABC123");
+    expect(res).toEqual({ success: false, message: "Event not found" });
+  });
+
+  it("says when there is no ticket for the code", async () => {
+    prisma.event.findFirst.mockResolvedValue({ id: "e1" });
+    prisma.order.findFirst.mockResolvedValue(null);
+    const res = await checkInTicket("e1", " abc123 ");
+    expect(res).toEqual({ success: true, data: { kind: "bad", message: 'No ticket found for "ABC123"' } });
+  });
+
+  it("checks in a valid ticket", async () => {
+    prisma.event.findFirst.mockResolvedValue({ id: "e1" });
+    prisma.order.findFirst.mockResolvedValue(ticket());
+    const res = await checkInTicket("e1", "abc123");
+    expect(res.success && res.data.kind).toBe("ok");
+    expect(prisma.order.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { eventId: "e1", ticketCode: "ABC123" } }));
+    expect(prisma.order.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("flags a ticket that was already scanned", async () => {
+    prisma.event.findFirst.mockResolvedValue({ id: "e1" });
+    prisma.order.findFirst.mockResolvedValue(ticket({ checkedInAt: new Date() }));
+    const res = await checkInTicket("e1", "abc123");
+    expect(res.success && res.data.kind).toBe("dup");
+    expect(prisma.order.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects a refunded ticket", async () => {
+    prisma.event.findFirst.mockResolvedValue({ id: "e1" });
+    prisma.order.findFirst.mockResolvedValue(ticket({ status: "refunded" }));
+    const res = await checkInTicket("e1", "abc123");
+    expect(res.success && res.data.kind).toBe("bad");
+    expect(prisma.order.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("toggleCheckIn", () => {
+  it("checks a ticket in", async () => {
+    prisma.order.findFirst.mockResolvedValue({ id: "o1", checkedInAt: null });
+    const res = await toggleCheckIn("o1");
+    expect(res).toEqual({ success: true, data: { checkedIn: true } });
+  });
+
+  it("undoes a check in", async () => {
+    prisma.order.findFirst.mockResolvedValue({ id: "o1", checkedInAt: new Date() });
+    const res = await toggleCheckIn("o1");
+    expect(res).toEqual({ success: true, data: { checkedIn: false } });
+    expect(prisma.order.update).toHaveBeenCalledWith({ where: { id: "o1" }, data: { checkedInAt: null } });
+  });
+
+  it("rejects an order the organizer doesn't own", async () => {
+    prisma.order.findFirst.mockResolvedValue(null);
+    const res = await toggleCheckIn("o9");
+    expect(res).toEqual({ success: false, message: "Ticket not found" });
   });
 });
