@@ -53,4 +53,5 @@ Use `4242 4242 4242 4242` with any future date and any CVC. `4000 0000 0000 0002
 - `npm run dev` start the dev server
 - `npm run build` production build
 - `npm run lint` eslint
+- `npm test` vitest, runs the unit tests for utils, validators, orders and server actions
 - `npm run db:migrate` / `db:deploy` / `db:seed` / `db:studio` Prisma
