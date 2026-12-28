@@ -1,0 +1,85 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const prisma = {
+  category: { findFirst: vi.fn(), create: vi.fn() },
+  promoCode: { findUnique: vi.fn() },
+  savedEvent: { findUnique: vi.fn(), create: vi.fn(), delete: vi.fn() },
+};
+
+const getCurrentUser = vi.fn();
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ refresh: vi.fn(), revalidatePath: vi.fn() }));
+vi.mock("@/lib/prisma", () => ({ prisma }));
+vi.mock("@/lib/stripe", () => ({ stripe: {} }));
+vi.mock("@/lib/session", () => ({ getCurrentUser }));
+
+const { checkPromo, createCategory, toggleSave } = await import("@/lib/actions/event.actions");
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  getCurrentUser.mockResolvedValue({ id: "u1", email: "me@example.com" });
+});
+
+describe("createCategory", () => {
+  it("needs a signed in user", async () => {
+    getCurrentUser.mockResolvedValue(null);
+    const res = await createCategory("Music");
+    expect(res).toEqual({ success: false, message: "Please sign in first" });
+  });
+
+  it("rejects names that are too short or too long", async () => {
+    const short = await createCategory(" a ");
+    const long = await createCategory("x".repeat(31));
+    expect(short).toEqual({ success: false, message: "Use 2 to 30 characters" });
+    expect(long).toEqual({ success: false, message: "Use 2 to 30 characters" });
+    expect(prisma.category.create).not.toHaveBeenCalled();
+  });
+
+  it("cleans up extra spaces before saving", async () => {
+    prisma.category.findFirst.mockResolvedValue(null);
+    prisma.category.create.mockResolvedValue({ id: "c1", name: "Live Music" });
+    await createCategory("  Live    Music ");
+    expect(prisma.category.create).toHaveBeenCalledWith({ data: { name: "Live Music" } });
+  });
+
+  it("reuses a category that already exists", async () => {
+    prisma.category.findFirst.mockResolvedValue({ id: "c1", name: "Music" });
+    const res = await createCategory("music");
+    expect(res).toEqual({ success: true, data: { id: "c1", name: "Music" } });
+    expect(prisma.category.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkPromo", () => {
+  it("looks the code up in upper case", async () => {
+    prisma.promoCode.findUnique.mockResolvedValue({ code: "SAVE20", percentOff: 20 });
+    const res = await checkPromo("e1", " save20 ");
+    expect(res).toEqual({ success: true, data: { code: "SAVE20", percentOff: 20 } });
+    expect(prisma.promoCode.findUnique).toHaveBeenCalledWith({ where: { eventId_code: { eventId: "e1", code: "SAVE20" } } });
+  });
+
+  it("says when the code isn't valid", async () => {
+    prisma.promoCode.findUnique.mockResolvedValue(null);
+    const res = await checkPromo("e1", "nope");
+    expect(res).toEqual({ success: false, message: '"NOPE" isn\'t a valid code for this event' });
+  });
+});
+
+describe("toggleSave", () => {
+  it("saves an event that isn't saved yet", async () => {
+    prisma.savedEvent.findUnique.mockResolvedValue(null);
+    const res = await toggleSave("e1");
+    expect(res).toEqual({ success: true, data: { saved: true } });
+    expect(prisma.savedEvent.create).toHaveBeenCalledWith({ data: { userId: "u1", eventId: "e1" } });
+  });
+
+  it("removes a saved event", async () => {
+    prisma.savedEvent.findUnique.mockResolvedValue({ userId: "u1", eventId: "e1" });
+    const res = await toggleSave("e1");
+    expect(res).toEqual({ success: true, data: { saved: false } });
+    expect(prisma.savedEvent.delete).toHaveBeenCalled();
+    expect(prisma.savedEvent.create).not.toHaveBeenCalled();
+  });
+});
