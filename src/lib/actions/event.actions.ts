@@ -168,6 +168,8 @@ export const toggleSave = async (eventId: string): Promise<ActionResult<{ saved:
 export const joinWaitlist = async (eventId: string): Promise<ActionResult> => {
   try {
     const user = await signedIn();
+    const event = await prisma.event.findUnique({ where: { id: eventId }, select: { id: true } });
+    if (!event) throw new Error("Event not found");
     await prisma.waitlistEntry.upsert({
       where: { userId_eventId: { userId: user.id, eventId } },
       update: {},

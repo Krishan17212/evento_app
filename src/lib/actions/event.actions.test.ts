@@ -4,6 +4,7 @@ const prisma = {
   event: { findUnique: vi.fn() },
   category: { findFirst: vi.fn(), create: vi.fn() },
   promoCode: { findUnique: vi.fn() },
+  waitlistEntry: { upsert: vi.fn() },
   savedEvent: { findUnique: vi.fn(), create: vi.fn(), delete: vi.fn() },
 };
 
@@ -15,7 +16,7 @@ vi.mock("@/lib/prisma", () => ({ prisma }));
 vi.mock("@/lib/stripe", () => ({ stripe: {} }));
 vi.mock("@/lib/session", () => ({ getCurrentUser }));
 
-const { checkPromo, createCategory, toggleSave } = await import("@/lib/actions/event.actions");
+const { checkPromo, createCategory, joinWaitlist, toggleSave } = await import("@/lib/actions/event.actions");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -91,5 +92,31 @@ describe("toggleSave", () => {
     const res = await toggleSave("nope");
     expect(res).toEqual({ success: false, message: "Event not found" });
     expect(prisma.savedEvent.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("joinWaitlist", () => {
+  it("needs a signed in user", async () => {
+    getCurrentUser.mockResolvedValue(null);
+    const res = await joinWaitlist("e1");
+    expect(res).toEqual({ success: false, message: "Please sign in first" });
+  });
+
+  it("won't join the waitlist of an event that doesn't exist", async () => {
+    prisma.event.findUnique.mockResolvedValue(null);
+    const res = await joinWaitlist("nope");
+    expect(res).toEqual({ success: false, message: "Event not found" });
+    expect(prisma.waitlistEntry.upsert).not.toHaveBeenCalled();
+  });
+
+  it("adds the user once", async () => {
+    prisma.event.findUnique.mockResolvedValue({ id: "e1" });
+    const res = await joinWaitlist("e1");
+    expect(res.success).toBe(true);
+    expect(prisma.waitlistEntry.upsert).toHaveBeenCalledWith({
+      where: { userId_eventId: { userId: "u1", eventId: "e1" } },
+      update: {},
+      create: { userId: "u1", eventId: "e1" },
+    });
   });
 });
