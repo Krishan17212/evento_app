@@ -151,7 +151,11 @@ export const toggleSave = async (eventId: string): Promise<ActionResult<{ saved:
     const existing = await prisma.savedEvent.findUnique({ where: key });
 
     if (existing) await prisma.savedEvent.delete({ where: key });
-    else await prisma.savedEvent.create({ data: { userId: user.id, eventId } });
+    else {
+      const event = await prisma.event.findUnique({ where: { id: eventId }, select: { id: true } });
+      if (!event) throw new Error("Event not found");
+      await prisma.savedEvent.create({ data: { userId: user.id, eventId } });
+    }
 
     refresh();
     return { success: true, data: { saved: !existing } };

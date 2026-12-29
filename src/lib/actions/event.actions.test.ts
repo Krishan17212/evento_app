@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prisma = {
+  event: { findUnique: vi.fn() },
   category: { findFirst: vi.fn(), create: vi.fn() },
   promoCode: { findUnique: vi.fn() },
   savedEvent: { findUnique: vi.fn(), create: vi.fn(), delete: vi.fn() },
@@ -70,6 +71,7 @@ describe("checkPromo", () => {
 describe("toggleSave", () => {
   it("saves an event that isn't saved yet", async () => {
     prisma.savedEvent.findUnique.mockResolvedValue(null);
+    prisma.event.findUnique.mockResolvedValue({ id: "e1" });
     const res = await toggleSave("e1");
     expect(res).toEqual({ success: true, data: { saved: true } });
     expect(prisma.savedEvent.create).toHaveBeenCalledWith({ data: { userId: "u1", eventId: "e1" } });
@@ -80,6 +82,14 @@ describe("toggleSave", () => {
     const res = await toggleSave("e1");
     expect(res).toEqual({ success: true, data: { saved: false } });
     expect(prisma.savedEvent.delete).toHaveBeenCalled();
+    expect(prisma.savedEvent.create).not.toHaveBeenCalled();
+  });
+
+  it("won't save an event that doesn't exist", async () => {
+    prisma.savedEvent.findUnique.mockResolvedValue(null);
+    prisma.event.findUnique.mockResolvedValue(null);
+    const res = await toggleSave("nope");
+    expect(res).toEqual({ success: false, message: "Event not found" });
     expect(prisma.savedEvent.create).not.toHaveBeenCalled();
   });
 });
