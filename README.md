@@ -41,6 +41,7 @@ Open http://localhost:3000.
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Clerk dashboard > API keys |
 | `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe dashboard in test mode > API keys |
 | `UPLOADTHING_TOKEN` | UploadThing dashboard > API keys |
+| `NEXT_PUBLIC_SERVER_URL` | `http://localhost:3000` locally, your site url in production (Stripe sends buyers back to it) |
 
 Webhooks are optional locally. Users are created on their first visit and orders are created when Stripe sends the buyer back, so everything works without them. In production add `/api/webhook/stripe` (event `checkout.session.completed`) and optionally `/api/webhook/clerk`.
 
