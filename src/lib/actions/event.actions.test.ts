@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prisma = {
-  event: { findUnique: vi.fn() },
+  event: { findUnique: vi.fn(), findFirst: vi.fn(), delete: vi.fn() },
+  order: { findMany: vi.fn() },
   category: { findFirst: vi.fn(), create: vi.fn() },
   promoCode: { findUnique: vi.fn() },
   waitlistEntry: { upsert: vi.fn() },
@@ -13,10 +14,12 @@ const getCurrentUser = vi.fn();
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ refresh: vi.fn(), revalidatePath: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma }));
-vi.mock("@/lib/stripe", () => ({ stripe: {} }));
+const stripe = { refunds: { create: vi.fn() } };
+
+vi.mock("@/lib/stripe", () => ({ stripe }));
 vi.mock("@/lib/session", () => ({ getCurrentUser }));
 
-const { checkPromo, createCategory, joinWaitlist, toggleSave } = await import("@/lib/actions/event.actions");
+const { checkPromo, createCategory, deleteEvent, joinWaitlist, toggleSave } = await import("@/lib/actions/event.actions");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -118,5 +121,33 @@ describe("joinWaitlist", () => {
       update: {},
       create: { userId: "u1", eventId: "e1" },
     });
+  });
+});
+
+describe("deleteEvent", () => {
+  it("only deletes events the user organizes", async () => {
+    prisma.event.findFirst.mockResolvedValue(null);
+    const res = await deleteEvent("e1");
+    expect(res).toEqual({ success: false, message: "Event not found" });
+    expect(prisma.event.findFirst).toHaveBeenCalledWith({ where: { id: "e1", organizerId: "u1" } });
+    expect(prisma.event.delete).not.toHaveBeenCalled();
+  });
+
+  it("refunds paid orders before deleting", async () => {
+    prisma.event.findFirst.mockResolvedValue({ id: "e1" });
+    prisma.order.findMany.mockResolvedValue([{ paymentIntent: "pi_1" }, { paymentIntent: "pi_2" }]);
+    const res = await deleteEvent("e1");
+    expect(res).toEqual({ success: true, data: { refunded: 2 } });
+    expect(stripe.refunds.create).toHaveBeenCalledTimes(2);
+    expect(stripe.refunds.create).toHaveBeenCalledWith({ payment_intent: "pi_1" });
+    expect(prisma.event.delete).toHaveBeenCalledWith({ where: { id: "e1" } });
+  });
+
+  it("skips the refund for orders without a payment", async () => {
+    prisma.event.findFirst.mockResolvedValue({ id: "e1" });
+    prisma.order.findMany.mockResolvedValue([{ paymentIntent: null }]);
+    await deleteEvent("e1");
+    expect(stripe.refunds.create).not.toHaveBeenCalled();
+    expect(prisma.event.delete).toHaveBeenCalled();
   });
 });
