@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { eventDefaultValues } from "@/lib/validator";
 
 const prisma = {
-  event: { findUnique: vi.fn(), findFirst: vi.fn(), delete: vi.fn() },
+  event: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn(), delete: vi.fn() },
+  tier: { deleteMany: vi.fn(), update: vi.fn(), create: vi.fn() },
+  promoCode: { findUnique: vi.fn(), deleteMany: vi.fn(), createMany: vi.fn() },
+  $transaction: vi.fn(),
   order: { findMany: vi.fn() },
   category: { findFirst: vi.fn(), create: vi.fn() },
-  promoCode: { findUnique: vi.fn() },
   waitlistEntry: { upsert: vi.fn() },
   savedEvent: { findUnique: vi.fn(), create: vi.fn(), delete: vi.fn() },
 };
@@ -19,7 +22,7 @@ const stripe = { refunds: { create: vi.fn() } };
 vi.mock("@/lib/stripe", () => ({ stripe }));
 vi.mock("@/lib/session", () => ({ getCurrentUser }));
 
-const { checkPromo, createCategory, deleteEvent, joinWaitlist, toggleSave } = await import("@/lib/actions/event.actions");
+const { checkPromo, createCategory, deleteEvent, joinWaitlist, toggleSave, updateEvent } = await import("@/lib/actions/event.actions");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -149,5 +152,57 @@ describe("deleteEvent", () => {
     await deleteEvent("e1");
     expect(stripe.refunds.create).not.toHaveBeenCalled();
     expect(prisma.event.delete).toHaveBeenCalled();
+  });
+});
+
+describe("updateEvent", () => {
+  const values = {
+    ...eventDefaultValues,
+    title: "Sunset walk",
+    categoryId: "cat1",
+    description: "A relaxed evening walk along the river.",
+    location: "River park",
+    city: "Pune",
+    startDateTime: "2027-01-15T18:00",
+    endDateTime: "2027-01-15T20:00",
+    tiers: [{ id: "t1", name: "General", price: "10", quantity: "20" }],
+  };
+
+  it("only updates events the user organizes", async () => {
+    prisma.event.findFirst.mockResolvedValue(null);
+    const res = await updateEvent("e1", values, "published");
+    expect(res).toEqual({ success: false, message: "Event not found" });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("won't drop the quantity below what is already sold", async () => {
+    prisma.event.findFirst.mockResolvedValue({ id: "e1", tiers: [{ id: "t1", name: "General", sold: 30 }] });
+    const res = await updateEvent("e1", values, "published");
+    expect(res).toEqual({ success: false, message: "General already sold 30, so the quantity can't be lower" });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("won't remove a ticket type that has sales", async () => {
+    prisma.event.findFirst.mockResolvedValue({
+      id: "e1",
+      tiers: [
+        { id: "t1", name: "General", sold: 0 },
+        { id: "t2", name: "VIP", sold: 3 },
+      ],
+    });
+    const res = await updateEvent("e1", values, "published");
+    expect(res).toEqual({ success: false, message: "VIP has sales, so it can't be removed" });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("saves the changes when everything checks out", async () => {
+    prisma.event.findFirst.mockResolvedValue({ id: "e1", tiers: [{ id: "t1", name: "General", sold: 5 }] });
+    const res = await updateEvent("e1", values, "draft");
+    expect(res).toEqual({ success: true, data: { id: "e1" } });
+    expect(prisma.tier.update).toHaveBeenCalledWith({
+      where: { id: "t1" },
+      data: { name: "General", price: 10, quantity: 20, position: 0 },
+    });
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
   });
 });
