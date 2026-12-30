@@ -49,6 +49,15 @@ Webhooks are optional locally. Users are created on their first visit and orders
 
 Use `4242 4242 4242 4242` with any future date and any CVC. `4000 0000 0000 0002` shows a declined card.
 
+## Project structure
+
+- `src/app` routes: `(auth)` sign in and up, `(root)` the site, `api` for webhooks, uploads, ics and csv
+- `src/components` UI by area (home, event, create, dashboard, orders, tickets, checkout), `ui` has the shadcn base
+- `src/lib/actions` server actions for events and orders
+- `src/lib/queries` read helpers used by the pages
+- `src/lib/orders.ts` creates orders and fulfills Stripe checkouts
+- `prisma` schema, migrations and the seed script
+
 ## Scripts
 
 - `npm run dev` start the dev server
