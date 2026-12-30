@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prisma = {
-  event: { findMany: vi.fn(), count: vi.fn() },
+  event: { findMany: vi.fn(), count: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+  order: { findFirst: vi.fn() },
+  savedEvent: { findUnique: vi.fn() },
+  waitlistEntry: { findUnique: vi.fn() },
 };
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/prisma", () => ({ prisma }));
 
-const { getEvents, toEventItem } = await import("@/lib/queries/events");
+const { getEventById, getEvents, toEventItem } = await import("@/lib/queries/events");
 
 const row = {
   id: "e1",
@@ -92,5 +95,45 @@ describe("getEvents", () => {
   it("treats a bad page number as the first page", async () => {
     await getEvents({ page: -4 });
     expect(prisma.event.findMany.mock.calls[0][0].skip).toBe(0);
+  });
+});
+
+describe("getEventById", () => {
+  it("returns nothing when the event is missing", async () => {
+    prisma.event.findUnique.mockResolvedValue(null);
+    expect(await getEventById("nope")).toBeNull();
+  });
+
+  it("hides drafts from everyone but the organizer", async () => {
+    prisma.event.findUnique.mockResolvedValue({ ...row, status: "draft" });
+    expect(await getEventById("e1", "u2")).toBeNull();
+    prisma.order.findFirst.mockResolvedValue(null);
+    prisma.savedEvent.findUnique.mockResolvedValue(null);
+    prisma.waitlistEntry.findUnique.mockResolvedValue(null);
+    const res = await getEventById("e1", "u1");
+    expect(res?.isOrganizer).toBe(true);
+  });
+
+  it("counts a view for visitors but not for the organizer", async () => {
+    prisma.event.findUnique.mockResolvedValue(row);
+    prisma.order.findFirst.mockResolvedValue(null);
+    prisma.savedEvent.findUnique.mockResolvedValue(null);
+    prisma.waitlistEntry.findUnique.mockResolvedValue(null);
+    await getEventById("e1", "u2", true);
+    expect(prisma.event.update).toHaveBeenCalledTimes(1);
+    await getEventById("e1", "u1", true);
+    expect(prisma.event.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the meeting link to ticket holders only", async () => {
+    prisma.event.findUnique.mockResolvedValue(row);
+    prisma.savedEvent.findUnique.mockResolvedValue(null);
+    prisma.waitlistEntry.findUnique.mockResolvedValue(null);
+    prisma.order.findFirst.mockResolvedValue(null);
+    expect(((await getEventById("e1", "u2"))?.event as any).meetingUrl).toBeUndefined();
+    prisma.order.findFirst.mockResolvedValue({ id: "o1" });
+    const res = await getEventById("e1", "u2");
+    expect(res?.hasTicket).toBe(true);
+    expect((res?.event as any).meetingUrl).toBe("https://meet.example.com/abc");
   });
 });
