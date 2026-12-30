@@ -11,7 +11,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/prisma", () => ({ prisma }));
 vi.mock("@/lib/stripe", () => ({ stripe }));
 
-const { getAttendees, getDashboard, getOrganizerOrders } = await import("@/lib/queries/orders");
+const { getAttendees, getDashboard, getMyTickets, getNotifications, getOrganizerOrders } = await import("@/lib/queries/orders");
 
 const whereOf = () => prisma.order.findMany.mock.calls[0][0].where;
 
@@ -124,5 +124,57 @@ describe("getDashboard", () => {
     setup(0, 0, 0);
     stripe.balance.retrieve.mockRejectedValue(new Error("no key"));
     expect((await getDashboard("u1")).payout).toBeNull();
+  });
+});
+
+describe("getNotifications", () => {
+  const buyer = { firstName: "Ann" };
+
+  it("mixes sales and own tickets, newest first", async () => {
+    prisma.order.findMany
+      .mockResolvedValueOnce([
+        { id: "a", quantity: 2, tierName: "VIP", buyer, event: { title: "Jazz" }, createdAt: new Date("2026-12-01") },
+      ])
+      .mockResolvedValueOnce([{ id: "b", event: { title: "Walk" }, createdAt: new Date("2026-12-02") }]);
+    const res = await getNotifications("u1");
+    expect(res.map((n) => n.id)).toEqual(["t-b", "s-a"]);
+    expect(res[1].text).toBe("Ann bought 2 × VIP for Jazz");
+    expect(res[0].href).toBe("/tickets");
+  });
+
+  it("falls back to someone when the buyer has no name", async () => {
+    prisma.order.findMany
+      .mockResolvedValueOnce([
+        { id: "a", quantity: 1, tierName: "General", buyer: { firstName: "" }, event: { title: "Jazz" }, createdAt: new Date() },
+      ])
+      .mockResolvedValueOnce([]);
+    const res = await getNotifications("u1");
+    expect(res[0].text).toBe("Someone bought 1 × General for Jazz");
+  });
+
+  it("keeps only the latest 6", async () => {
+    const sale = (i: number) => ({
+      id: `s${i}`,
+      quantity: 1,
+      tierName: "General",
+      buyer,
+      event: { title: "Jazz" },
+      createdAt: new Date(2026, 11, i + 1),
+    });
+    prisma.order.findMany
+      .mockResolvedValueOnce([0, 1, 2, 3, 4].map(sale))
+      .mockResolvedValueOnce([5, 6, 7].map((i) => ({ ...sale(i), event: { title: "Walk" } })));
+    expect(await getNotifications("u1")).toHaveLength(6);
+  });
+});
+
+describe("getMyTickets", () => {
+  it("only loads paid orders and keeps the meeting link", async () => {
+    prisma.order.findMany.mockResolvedValue([
+      { id: "o1", event: { id: "e1", meetingUrl: "https://meet.example.com/abc", agenda: null, tiers: [] } },
+    ]);
+    const res = await getMyTickets("u1");
+    expect(prisma.order.findMany.mock.calls[0][0].where).toEqual({ buyerId: "u1", status: "paid" });
+    expect((res[0].event as any).meetingUrl).toBe("https://meet.example.com/abc");
   });
 });
