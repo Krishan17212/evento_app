@@ -58,10 +58,18 @@ Use `4242 4242 4242 4242` with any future date and any CVC. `4000 0000 0000 0002
 - `src/lib/orders.ts` creates orders and fulfills Stripe checkouts
 - `prisma` schema, migrations and the seed script
 
+## API routes
+
+- `GET /api/events/:id/ics` calendar file for a published event
+- `GET /api/orders/export` organizer orders as csv, takes `event`, `status` and `q` like the orders page
+- `POST /api/webhook/stripe` fulfills the order when a checkout completes
+- `POST /api/webhook/clerk` keeps db users in sync with Clerk (optional)
+- `/api/uploadthing` cover image uploads
+
 ## Scripts
 
 - `npm run dev` start the dev server
 - `npm run build` production build
 - `npm run lint` eslint
-- `npm test` vitest, runs the unit tests for utils, validators, orders and server actions
+- `npm test` vitest, runs the unit tests for utils, validators, orders, server actions and api routes
 - `npm run db:migrate` / `db:deploy` / `db:seed` / `db:studio` Prisma
