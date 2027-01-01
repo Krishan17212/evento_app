@@ -17,7 +17,7 @@ const Pagination = ({ page, totalPages }: { page: number; totalPages: number }) 
       <button type="button" className="btn btn-ghost" disabled={page <= 1} onClick={() => handleGo(page - 1)}>
         Previous
       </button>
-      <span className="text-sm font-semibold text-muted-foreground">
+      <span aria-live="polite" className="text-sm font-semibold text-muted-foreground">
         Page {page} of {totalPages}
       </span>
       <button type="button" className="btn btn-ghost" disabled={page >= totalPages} onClick={() => handleGo(page + 1)}>
