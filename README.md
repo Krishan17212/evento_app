@@ -66,6 +66,16 @@ Use `4242 4242 4242 4242` with any future date and any CVC. `4000 0000 0000 0002
 - `POST /api/webhook/clerk` keeps db users in sync with Clerk (optional)
 - `/api/uploadthing` cover image uploads
 
+## Tests
+
+Unit tests sit next to the code as `*.test.ts`. They run on vitest in a node environment, with Prisma, Stripe and Clerk mocked, so no keys or database are needed.
+
+- `src/lib` utils, validators, orders and session helper
+- `src/lib/actions` server actions for events and orders
+- `src/lib/queries` read helpers
+- `src/app/api` webhooks, ics, csv export and the upload check
+- `src/components/layout` which nav link is active
+
 ## Scripts
 
 - `npm run dev` start the dev server
