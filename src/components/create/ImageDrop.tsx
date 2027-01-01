@@ -56,8 +56,8 @@ const ImageDrop = ({ value, onChange, invalid }: Props) => {
         <>
           <Image src={shown} alt="Cover preview" fill sizes="720px" className="object-cover" unoptimized={!!preview} />
           {isUploading && (
-            <div className="absolute inset-0 grid place-items-center bg-black/45 text-sm font-semibold text-white">
-              <span className="flex items-center gap-2"><Loader2 className="size-4 animate-spin" /> Uploading…</span>
+            <div role="status" className="absolute inset-0 grid place-items-center bg-black/45 text-sm font-semibold text-white">
+              <span className="flex items-center gap-2"><Loader2 aria-hidden="true" className="size-4 animate-spin" /> Uploading…</span>
             </div>
           )}
           {!isUploading && (
