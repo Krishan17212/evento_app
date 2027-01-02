@@ -86,7 +86,7 @@ const CheckIn = ({ eventId, attendees }: { eventId: string; attendees: Attendee[
           <h2 className="text-lg font-bold">Guest list</h2>
           <span className="text-sm font-semibold text-muted-foreground">{checked} / {total} in</span>
         </div>
-        <div className="mb-4 h-2 overflow-hidden rounded-full bg-secondary">
+        <div role="progressbar" aria-label="Guests checked in" aria-valuemin={0} aria-valuemax={total} aria-valuenow={checked} className="mb-4 h-2 overflow-hidden rounded-full bg-secondary">
           <motion.i animate={{ width: `${total ? (checked / total) * 100 : 0}%` }} className="block h-full rounded-full bg-success" />
         </div>
         <label className="relative mb-2">
