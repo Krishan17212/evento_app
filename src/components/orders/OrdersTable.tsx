@@ -105,6 +105,7 @@ const OrdersTable = ({ orders, events }: { orders: OrderRow[]; events: { id: str
       ) : (
         <div className={cn("surface overflow-x-auto transition-opacity", loading && "opacity-55")}>
           <table className="w-full min-w-[760px] text-left text-sm">
+            <caption className="sr-only">Orders for your events</caption>
             <thead className="border-b border-border text-xs font-bold tracking-wide text-muted-foreground uppercase">
               <tr>
                 <th className="px-5 py-3.5">Buyer</th>
