@@ -108,13 +108,13 @@ const OrdersTable = ({ orders, events }: { orders: OrderRow[]; events: { id: str
             <caption className="sr-only">Orders for your events</caption>
             <thead className="border-b border-border text-xs font-bold tracking-wide text-muted-foreground uppercase">
               <tr>
-                <th className="px-5 py-3.5">Buyer</th>
-                <th className="px-3 py-3.5">Event</th>
-                <th className="px-3 py-3.5">Ticket</th>
-                <th className="px-3 py-3.5">Date</th>
-                <th className="px-3 py-3.5 text-right">Amount</th>
-                <th className="px-3 py-3.5">Status</th>
-                <th className="px-3 py-3.5"><span className="sr-only">Actions</span></th>
+                <th scope="col" className="px-5 py-3.5">Buyer</th>
+                <th scope="col" className="px-3 py-3.5">Event</th>
+                <th scope="col" className="px-3 py-3.5">Ticket</th>
+                <th scope="col" className="px-3 py-3.5">Date</th>
+                <th scope="col" className="px-3 py-3.5 text-right">Amount</th>
+                <th scope="col" className="px-3 py-3.5">Status</th>
+                <th scope="col" className="px-3 py-3.5"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
