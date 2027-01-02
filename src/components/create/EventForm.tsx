@@ -35,7 +35,7 @@ const Field = ({ label, error, hint, children, className }: { label: string; err
   <label className={cn("flex min-w-0 flex-col gap-1.5", className)}>
     <span className="field-label">{label}</span>
     {children}
-    {error ? <span className="field-error">{error}</span> : hint ? <span className="text-[12.5px] text-muted-foreground">{hint}</span> : null}
+    {error ? <span role="alert" className="field-error">{error}</span> : hint ? <span className="text-[12.5px] text-muted-foreground">{hint}</span> : null}
   </label>
 );
 
