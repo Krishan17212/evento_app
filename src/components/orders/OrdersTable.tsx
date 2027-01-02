@@ -100,6 +100,8 @@ const OrdersTable = ({ orders, events }: { orders: OrderRow[]; events: { id: str
         <a href={`/api/orders/export${formUrlQuery(params.toString(), {})}`} className="btn btn-ghost h-11"><Download /> CSV</a>
       </div>
 
+      <p role="status" className="sr-only">{orders.length} {orders.length === 1 ? "order" : "orders"} found</p>
+
       {orders.length === 0 ? (
         <EmptyState title="No orders found" text="Orders for your events show up here. Try clearing the filters." />
       ) : (
